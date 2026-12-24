@@ -2,8 +2,6 @@
 
 신규 CVE의 공개 PoC를 격리된 Docker 환경에서 실행하고, 캡처한 패킷으로 Snort/Suricata 탐지 룰 초안을 작성하는 도구.
 
-![분석가 콘솔](docs/images/console.png)
-
 [읽기 전용 데모](https://kkdbudglf.github.io/cve2rule/demo/)
 
 ## 동작 방식
