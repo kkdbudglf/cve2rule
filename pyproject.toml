@@ -1,0 +1,20 @@
+[project]
+name = "cve2rule"
+version = "0.1.0"
+description = "Critical CVE -> isolated lab detonation -> packet capture -> Snort/Suricata rule drafts, with human gates"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []  # stdlib only; external tools: docker|podman, tshark, Claude Code CLI
+
+[project.scripts]
+cve2rule = "cve2rule.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["cve2rule*"]
+
+[tool.setuptools.package-data]
+cve2rule = ["templates/*.md"]

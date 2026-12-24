@@ -1,0 +1,57 @@
+# CVE2Rule pipeline configuration. Secrets come from the environment (.env), never from this file.
+
+[schedule]
+# The cron schedule mirrors interval_hours; `cve2rule run` uses lookback_hours as the collection window.
+interval_hours = 6
+lookback_hours = 24
+# Lab builds are slow (minutes each); the rest of the poc_found queue waits for the next tick.
+max_cases_per_tick = 2
+
+[collect]
+min_cvss = 7.0   # HIGH(7.0-8.9)~CRITICAL(9.0-10.0) 수집. NVD는 이 값에 맞춰 서버사이드 severity 필터를 건다.
+# NVD re-analyses old records in bulk; only CVEs published within this many days count as "new".
+# The window is still lastModified-based so a CVE that gets its score a few days after publication is caught.
+max_age_days = 30
+# "max": highest of CVSS v4.0 / v3.x across sources (vendor v4 scores often land before NVD's)
+# "v3":  CVSS v3.x only
+score_policy = "max"
+sources = ["nvd"]        # NVD only (GHSA removed); affected products/versions come from NVD CPE
+enrich = ["epss", "kev"] # FIRST EPSS + CISA KEV: exploitation signals for the "악용 위험순" sort
+cvss_versions = ["v3", "v4"]  # NVD severity 필터로 쓸 CVSS 버전(적을수록 수집 빠름); 웹 설정에서 변경
+
+[poc]
+# Order is also the ranking order of hits (most reproducible first); within a source, by GitHub stars.
+# vulhub is a ready-made lab (both PoC and environment), so it reproduces most reliably -> ranked first.
+# The console shows hits[0] as "1순위 · 재현에 사용"; the lab stage fetches that top candidate.
+sources = ["vulhub", "exploitdb", "nuclei", "poc_in_github", "trickest", "github_search"]
+cache_hours = 12
+
+[lab]
+container_cli = "docker"  # or "podman" (needs a docker-compose provider for `compose config --format json`)
+agent_cmd = ["claude", "-p", "--output-format", "json", "--max-turns", "160"]  # 소스에서 이미지 2개 빌드하는 랩은 80턴으로 부족
+# The agent fetches the public PoC and completes the fix fingerprint itself (fully automated, no human download).
+# Whitelisted here so headless `claude -p` runs them without a prompt. It still only places/reads the PoC;
+# the PoC is executed later by `detonate`, inside the no-egress attacker container.
+agent_allowed_tools = ["Skill", "Read", "Write", "Edit", "Glob", "Grep", "WebFetch",
+  "Bash(docker:*)", "Bash(podman:*)", "Bash(python:*)", "Bash(python3:*)",
+  "Bash(curl:*)", "Bash(wget:*)", "Bash(git:*)", "Bash(sha256sum:*)",
+  "Bash(mkdir:*)", "Bash(cp:*)", "Bash(mv:*)", "Bash(chmod:*)", "Bash(tar:*)", "Bash(unzip:*)",
+  "Bash(strings:*)", "Bash(diff:*)", "Bash(cmp:*)", "Bash(grep:*)"]
+build_timeout_min = 45
+
+[capture]
+sniffer_image = "docker.io/corfr/tcpdump"
+interface = "any"
+
+[rules]
+prefix = "C2R"
+sid_base = 9100000
+suricata_image = "docker.io/jasonish/suricata:8.0.6"
+max_iterations = 3
+# Lab artefacts that must never appear inside content:/pcre: (docs/rule-quality.md).
+# Per-case values (container names, boundaries, session ids) come from lab/lab.json "incidentals".
+incidental_tokens = ["cve2rule", "codex", "python-urllib", "python-requests", "curl/", "/usr/bin/id"]
+
+[paths]
+work = "work"
+state_db = "work/state.sqlite3"

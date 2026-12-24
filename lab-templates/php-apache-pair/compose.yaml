@@ -1,0 +1,35 @@
+# Vulhub-style vulnerable/fixed pair + attacker on an internal-only network.
+# The cve-lab-build skill copies this into work/<CVE>/lab/ and fills .env:
+#   CASE=cve-YYYY-NNNNN  VULN_IMAGE=<image>@sha256:<digest>  FIXED_IMAGE=<fixed image>@sha256:<digest>
+# Never add `ports:` - `cve2rule lab-check` rejects published ports, host networking and non-internal networks.
+name: ${CASE:?set CASE}
+
+x-lab: &lab
+  networks: [lab]
+  restart: "no"
+  labels:
+    cve2rule.case: ${CASE}
+
+services:
+  vuln:
+    <<: *lab
+    image: ${VULN_IMAGE:?pin the vulnerable image by digest}
+    container_name: ${CASE}-vuln
+    volumes: ["./app:/var/www/html:ro", "./php.ini:/usr/local/etc/php/conf.d/zz-lab.ini:ro"]
+
+  fixed:
+    <<: *lab
+    image: ${FIXED_IMAGE:?pin the fixed image by digest}
+    container_name: ${CASE}-fixed
+    volumes: ["./app:/var/www/html:ro", "./php.ini:/usr/local/etc/php/conf.d/zz-lab.ini:ro"]
+
+  attacker:
+    <<: *lab
+    image: python:3.12-slim
+    container_name: ${CASE}-attacker
+    command: ["sleep", "infinity"]
+    volumes: ["./attacker:/poc:ro"]
+
+networks:
+  lab:
+    internal: true  # no route out: egress is verified live by `cve2rule lab-check`

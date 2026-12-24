@@ -1,0 +1,1 @@
+{"env": {"docker": true, "tshark": true, "claude": true}, "keys": {"nvd_api_key": true, "github_token": true, "anthropic_api_key": false}, "cvss_versions": ["v3", "v4"]}

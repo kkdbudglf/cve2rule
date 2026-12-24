@@ -1,0 +1,1045 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CVE2Rule — 분석가 콘솔</title>
+<style>
+  :root{
+    --bg:#f5f6f9; --panel:#ffffff; --panel2:#f3f4f8; --elev:#ffffff;
+    --line:#e6e9f0; --line2:#eef0f5;
+    --fg:#141a28; --mut:#5c6678; --faint:#8a93a6;
+    --acc:#4f6bff; --acc-fg:#ffffff; --acc-weak:rgba(79,107,255,.10);
+    --acc-grad:linear-gradient(135deg,#4f6bff,#7a5cff);
+    --ok:#12a150; --ok-weak:rgba(18,161,80,.12);
+    --warn:#b7791f; --warn-weak:rgba(183,121,31,.12);
+    --bad:#e5484d; --bad-weak:rgba(229,72,77,.11);
+    --crit:#e5484d; --high:#e8730c; --med:#b7791f; --low:#5c6678;
+    --shadow:0 1px 2px rgba(16,24,40,.05),0 6px 24px rgba(16,24,40,.07);
+    --shadow-sm:0 1px 2px rgba(16,24,40,.06);
+  }
+  @media (prefers-color-scheme:dark){ :root:not([data-theme="light"]){
+    --bg:#0a0c12; --panel:#121723; --panel2:#171d2b; --elev:#1a2130;
+    --line:#242c3c; --line2:#1b2230;
+    --fg:#e8ecf4; --mut:#99a2b6; --faint:#6b7488;
+    --acc:#6d86ff; --acc-fg:#08102a; --acc-weak:rgba(109,134,255,.14);
+    --acc-grad:linear-gradient(135deg,#6d86ff,#9a7cff);
+    --ok:#39d98a; --ok-weak:rgba(57,217,138,.13);
+    --warn:#f2c14e; --warn-weak:rgba(242,193,78,.13);
+    --bad:#ff646b; --bad-weak:rgba(255,100,107,.13);
+    --crit:#ff646b; --high:#ff9f45; --med:#f2c14e; --low:#99a2b6;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 34px rgba(0,0,0,.38);
+    --shadow-sm:0 1px 2px rgba(0,0,0,.35);
+  }}
+  :root[data-theme="dark"]{
+    --bg:#0a0c12; --panel:#121723; --panel2:#171d2b; --elev:#1a2130;
+    --line:#242c3c; --line2:#1b2230;
+    --fg:#e8ecf4; --mut:#99a2b6; --faint:#6b7488;
+    --acc:#6d86ff; --acc-fg:#08102a; --acc-weak:rgba(109,134,255,.14);
+    --acc-grad:linear-gradient(135deg,#6d86ff,#9a7cff);
+    --ok:#39d98a; --ok-weak:rgba(57,217,138,.13);
+    --warn:#f2c14e; --warn-weak:rgba(242,193,78,.13);
+    --bad:#ff646b; --bad-weak:rgba(255,100,107,.13);
+    --crit:#ff646b; --high:#ff9f45; --med:#f2c14e; --low:#99a2b6;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 34px rgba(0,0,0,.38);
+    --shadow-sm:0 1px 2px rgba(0,0,0,.35);
+  }
+
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--fg);
+    font:14px/1.55 "Pretendard",-apple-system,BlinkMacSystemFont,"Segoe UI","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+  ::selection{background:var(--acc-weak)}
+  a{color:var(--acc)}
+  *::-webkit-scrollbar{width:10px;height:10px}
+  *::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px;border:2px solid transparent;background-clip:content-box}
+  *::-webkit-scrollbar-thumb:hover{background:var(--faint)}
+
+  /* ---------- top bar ---------- */
+  header{height:60px;display:flex;align-items:center;gap:14px;padding:0 18px 0 16px;
+    border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:5}
+  .brand{display:flex;align-items:center;gap:11px;min-width:0;width:204px}
+  .logo{width:34px;height:34px;border-radius:10px;background:var(--acc-grad);display:grid;place-items:center;
+    box-shadow:0 4px 14px var(--acc-weak);flex:none}
+  .logo svg{width:19px;height:19px}
+  .brand .name{font-weight:720;font-size:16px;letter-spacing:-.01em;line-height:1}
+  .brand .tag{color:var(--mut);font-size:11px;margin-top:3px}
+  .spacer{margin-left:auto}
+  .status-chip{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--mut);
+    background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:5px 11px}
+  .live{width:7px;height:7px;border-radius:50%;background:var(--ok);position:relative}
+  .live::after{content:"";position:absolute;inset:-4px;border-radius:50%;background:var(--ok);opacity:.35;animation:pulse 1.8s ease-out infinite}
+  .status-chip.off .live{background:var(--bad)} .status-chip.off .live::after{background:var(--bad);animation:none;opacity:.2}
+  @keyframes pulse{0%{transform:scale(.6);opacity:.5}100%{transform:scale(2.2);opacity:0}}
+  .clock{font-variant-numeric:tabular-nums;color:var(--mut);font-size:12.5px}
+  .icon-btn{width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--panel2);
+    color:var(--mut);cursor:pointer;display:grid;place-items:center;transition:.15s}
+  .icon-btn:hover{color:var(--fg);border-color:var(--faint)}
+  .icon-btn svg{width:17px;height:17px}
+  .refresh-btn{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 15px;border-radius:9px;
+    border:none;background:var(--acc-grad);color:#fff;font:inherit;font-weight:650;font-size:13px;
+    cursor:pointer;transition:.15s;white-space:nowrap;box-shadow:0 5px 16px var(--acc-weak)}
+  .refresh-btn:hover:not(.busy){filter:brightness(1.07)}
+  .refresh-btn .ric{width:15px;height:15px}
+  .refresh-btn.busy{cursor:progress;opacity:.9}
+  .refresh-btn.busy .ric{animation:spin .8s linear infinite}
+  /* ---------- 자동 수집 (header toggle + popover) ---------- */
+  .autocol{position:relative}
+  .autocol-toggle{display:flex;align-items:center;gap:7px;height:34px;padding:0 11px;border-radius:999px;
+    border:1px solid var(--line);background:var(--panel2);color:var(--mut);cursor:pointer;font:inherit;font-size:12.5px;font-weight:600;transition:.15s}
+  .autocol-toggle:hover{border-color:var(--faint);color:var(--fg)}
+  .autocol-toggle .ac-dot{width:8px;height:8px;border-radius:50%;background:var(--faint);transition:.15s;flex:none}
+  .autocol-toggle.on .ac-dot{background:var(--ok)}
+  .autocol-toggle.on .ac-dot{box-shadow:0 0 0 3px var(--ok-weak)}
+  .autocol-toggle .ac-label{white-space:nowrap}
+  .autocol-toggle .ac-state{font-size:10.5px;font-weight:800;color:var(--faint);letter-spacing:.03em}
+  .autocol-toggle.on{color:var(--fg)} .autocol-toggle.on .ac-state{color:var(--ok)}
+  .autocol-toggle .ac-caret{width:14px;height:14px;color:var(--faint);transition:.18s}
+  .autocol-toggle.open .ac-caret{transform:rotate(180deg)}
+  .autocol-pop{position:absolute;right:0;top:calc(100% + 9px);z-index:60;width:280px;background:var(--panel);
+    border:1px solid var(--line);border-radius:13px;box-shadow:var(--shadow);padding:15px 16px}
+  .autocol-pop.hidden{display:none}
+  .acp-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .acp-title{font-size:13.5px;font-weight:720;color:var(--fg)}
+  .acp-field{display:flex;flex-direction:column;gap:5px;margin-top:13px;font-size:12px;font-weight:600;color:var(--mut)}
+  .acp-field input{padding:8px 11px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);color:var(--fg);font:inherit;font-size:13px}
+  .acp-hint{font-size:11.5px;color:var(--faint);line-height:1.5;margin-top:10px}
+  .acp-next{font-size:11.5px;color:var(--acc);font-weight:650;margin-top:11px}
+  .acp-apply{width:100%;margin-top:13px;background:var(--acc);color:#fff;border:none;border-radius:9px;padding:9px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+  .acp-apply:hover{filter:brightness(1.06)}
+  .sw{position:relative;width:40px;height:23px;border-radius:999px;background:var(--line);transition:.18s;flex:none;cursor:pointer;border:none;padding:0}
+  .sw::after{content:"";position:absolute;top:2px;left:2px;width:19px;height:19px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:.18s}
+  .sw.on{background:var(--ok)} .sw.on::after{transform:translateX(17px)}
+  .toasts{position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;gap:8px;z-index:50}
+  .toast{background:var(--elev);border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:10px;
+    padding:11px 15px;font-size:13px;color:var(--fg);box-shadow:var(--shadow);max-width:360px;transition:.25s;animation:toastin .25s ease}
+  .toast.err{border-left-color:var(--bad)} .toast.ok{border-left-color:var(--ok)}
+  @keyframes toastin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+  /* ---------- layout: left nav + content ---------- */
+  main{display:grid;grid-template-columns:216px 1fr;height:calc(100vh - 60px)}
+  .sidebar{border-right:1px solid var(--line);background:var(--panel);padding:12px 10px;overflow:auto;
+    display:flex;flex-direction:column;gap:3px}
+  .nav-sect{font-size:10px;letter-spacing:.07em;text-transform:uppercase;color:var(--faint);font-weight:700;
+    padding:10px 12px 6px}
+  .nav-item{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:10px;border:none;
+    background:transparent;color:var(--mut);cursor:pointer;font:inherit;font-size:13px;font-weight:600;
+    text-align:left;width:100%;transition:.13s}
+  .nav-item:hover{background:var(--panel2);color:var(--fg)}
+  .nav-item.active{background:var(--acc-weak);color:var(--acc)}
+  .nav-item .ni-ic{width:18px;height:18px;flex:none;display:grid;place-items:center}
+  .nav-item .ni-ic svg{width:18px;height:18px}
+  .nav-item .ni-t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .nav-item .ni-n{font-size:11px;font-weight:700;background:var(--panel2);border:1px solid var(--line);
+    border-radius:999px;padding:1px 8px;color:var(--mut);font-variant-numeric:tabular-nums;min-width:24px;text-align:center}
+  .nav-item.active .ni-n{background:var(--acc);color:#fff;border-color:transparent}
+  .nav-item.exc .ni-ic{color:var(--bad)}
+  .nav-item.exc.active{background:var(--bad-weak);color:var(--bad)}
+  .nav-item.exc.active .ni-n{background:var(--bad)}
+
+  .content{overflow:auto;min-height:0}
+  .view{max-width:1040px;margin:0 auto;padding:22px 26px 60px}
+  .view-head{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+  .view-head .vh-dot{width:10px;height:10px;border-radius:50%;flex:none}
+  .view-head h2{margin:0;font-size:20px;font-weight:720;letter-spacing:-.02em}
+  .view-head .vh-n{font-size:12px;font-weight:700;color:var(--mut);background:var(--panel2);border:1px solid var(--line);
+    border-radius:999px;padding:2px 11px;font-variant-numeric:tabular-nums}
+  .view-head .head-actions{margin-left:auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .collect-btn{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 14px;border-radius:9px;
+    border:1px solid var(--line);background:var(--panel2);color:var(--fg);font:inherit;font-weight:620;font-size:13px;cursor:pointer;transition:.15s;white-space:nowrap}
+  .collect-btn:hover{border-color:var(--faint)}
+  .collect-btn svg{width:15px;height:15px}
+  .collect-input{width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--fg);font:inherit;font-size:14px;outline:none}
+  .collect-input:focus{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-weak)}
+  .view-tools{display:flex;flex-direction:column;align-items:stretch;gap:12px;margin-bottom:16px}
+  .search{position:relative;width:100%}
+  .search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:15px;height:15px;color:var(--faint)}
+  .search input{width:100%;padding:10px 12px 10px 35px;border-radius:10px;border:1px solid var(--line);
+    background:var(--panel);color:var(--fg);font:inherit;outline:none;transition:.15s}
+  .search input:focus{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-weak)}
+  .search input::placeholder{color:var(--faint)}
+  .sevfilter{display:flex;align-items:center;gap:6px}
+  .sevfilter .sf-label{font-size:11px;color:var(--faint);font-weight:600;margin-right:2px}
+  .sevbtn{font:inherit;font-size:11.5px;font-weight:650;border-radius:8px;padding:6px 13px;cursor:pointer;
+    border:1px solid var(--line);background:var(--panel);color:var(--mut);transition:.14s;display:inline-flex;align-items:center;gap:6px}
+  .sevbtn::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.4}
+  .sevbtn:hover{border-color:var(--faint)}
+  .sevbtn.active::before{opacity:1}
+  .sevbtn.crit.active{background:var(--bad-weak);border-color:transparent;color:var(--crit)}
+  .sevbtn.high.active{background:var(--warn-weak);border-color:transparent;color:var(--high)}
+  .list-empty{color:var(--faint);font-size:13.5px;text-align:center;padding:60px 20px}
+  /* header stats + list tools */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px 14px;box-shadow:var(--shadow-sm)}
+  .stat .k{font-size:11.5px;color:var(--faint);font-weight:650}
+  .stat .v{font-size:22px;font-weight:760;letter-spacing:-.02em;margin-top:2px;font-variant-numeric:tabular-nums}
+  .stat .v small{font-size:12px;color:var(--mut);font-weight:600;margin-left:3px}
+  @media (max-width:720px){.stats{grid-template-columns:repeat(2,1fr)}}
+  .tool-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .sortsel{font:inherit;font-size:12px;font-weight:600;border:1px solid var(--line);border-radius:8px;padding:6px 10px;
+    background:var(--panel);color:var(--fg);cursor:pointer}
+  .tool-row .grow{margin-left:auto}
+
+  /* ---------- cards ---------- */
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:10px 14px;margin-bottom:7px;
+    cursor:pointer;transition:.14s;box-shadow:var(--shadow-sm)}
+  .card:hover{border-color:var(--faint);transform:translateY(-1px);box-shadow:var(--shadow)}
+  .card .crow{display:flex;align-items:center;gap:8px}
+  .card .cve{font-weight:680;letter-spacing:-.01em;font-size:14px}
+  .card .chips{display:flex;gap:5px;margin-left:auto;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+  .card .sum{color:var(--mut);font-size:12.5px;margin-top:5px;display:-webkit-box;-webkit-line-clamp:2;
+    -webkit-box-orient:vertical;overflow:hidden;line-height:1.5}
+  .chip{font-size:10.5px;font-weight:600;border-radius:7px;padding:2px 7px;border:1px solid var(--line);
+    color:var(--mut);white-space:nowrap;display:inline-flex;align-items:center;gap:4px;line-height:1.5}
+  .chip.sev{border:none;color:#fff}
+  .chip.kev{color:#fff;background:var(--bad);border-color:transparent;font-weight:700}
+  .chip.epss{color:var(--fg);background:var(--panel2)}
+  .chip.rp-lab{color:var(--ok);background:var(--ok-weak);border-color:transparent}
+  .chip.poc{color:var(--mut);background:var(--panel2)}
+  .chip.run{color:var(--acc);background:var(--acc-weak);border-color:transparent}
+  .chip.stat{border-color:transparent;font-weight:650}
+  .chip.stat.st-new{color:var(--mut);background:var(--panel2);border-color:var(--line)}
+  .chip.stat.st-prog{color:var(--acc);background:var(--acc-weak)}
+  .chip.stat.st-rep{color:var(--warn);background:var(--warn-weak)}
+  .chip.stat.st-done{color:var(--ok);background:var(--ok-weak)}
+  .chip.stat.st-issue{color:var(--bad);background:var(--bad-weak)}
+  .run-dot{width:6px;height:6px;border-radius:50%;background:currentColor;animation:blink 1.2s ease-in-out infinite}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+
+  /* ---------- detail ---------- */
+  .back{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--panel);
+    color:var(--mut);border-radius:9px;padding:8px 13px;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;
+    margin-bottom:18px;transition:.14s}
+  .back:hover{border-color:var(--faint);color:var(--fg)}
+  .back svg{width:15px;height:15px}
+  .d-top{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap;margin-bottom:4px}
+  .d-top h2{margin:0;font-size:23px;font-weight:720;letter-spacing:-.02em}
+  .statusbadge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;border-radius:999px;padding:4px 12px;border:1px solid transparent}
+  .statusbadge .d{width:7px;height:7px;border-radius:50%;background:currentColor}
+  .sb-waiting{color:var(--warn);background:var(--warn-weak)}
+  .sb-new{color:var(--mut);background:var(--panel2)}
+  .sb-run{color:var(--acc);background:var(--acc-weak)}
+  .sb-needs_human{color:var(--bad);background:var(--bad-weak)}
+  .sb-reported{color:var(--acc);background:var(--acc-weak)}
+  .sb-done{color:var(--ok);background:var(--ok-weak)}
+  .d-sub{color:var(--mut);font-size:12.5px;margin:6px 0 18px}
+  .actions{display:flex;gap:10px;margin-bottom:22px;flex-wrap:wrap}
+  button.btn,a.btn{font:inherit;font-weight:600;border-radius:11px;padding:11px 18px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--fg);cursor:pointer;transition:.15s;display:inline-flex;align-items:center;gap:8px}
+  button.btn:hover:not(:disabled),a.btn:hover{border-color:var(--faint)}
+  a.btn svg{width:16px;height:16px}
+  button.btn.primary{background:var(--acc-grad);border:none;color:#fff;box-shadow:0 6px 18px var(--acc-weak)}
+  button.btn.primary:hover:not(:disabled){filter:brightness(1.07)}
+  button.btn.gate{background:var(--ok);border:none;color:#04210f}
+  button.btn:disabled{opacity:.45;cursor:not-allowed}
+  button.btn svg{width:16px;height:16px}
+  button.btn.stop{background:var(--bad-weak);border-color:transparent;color:var(--bad)}
+  button.btn.stop:hover:not(:disabled){filter:brightness(1.05)}
+  button.btn.danger{background:transparent;border-color:var(--bad);color:var(--bad)}
+  button.btn.danger:hover:not(:disabled){background:var(--bad-weak)}
+  /* list-row kebab + dropdown */
+  .card .kebab{flex:0 0 auto;width:30px;height:30px;margin-left:2px;border-radius:8px;border:1px solid transparent;
+    background:transparent;color:var(--faint);font-size:19px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
+  .card .kebab:hover{color:var(--fg);background:var(--panel2);border-color:var(--line)}
+  .rowmenu{position:fixed;z-index:60;min-width:168px;background:var(--panel);border:1px solid var(--line);border-radius:10px;
+    box-shadow:var(--shadow);padding:5px;display:flex;flex-direction:column;gap:2px}
+  .rowmenu.hidden{display:none}
+  .rm-item{font:inherit;font-size:13px;font-weight:550;text-align:left;padding:8px 11px;border-radius:7px;border:none;
+    background:transparent;color:var(--fg);cursor:pointer;white-space:nowrap}
+  .rm-item:hover{background:var(--panel2)}
+  .rm-item.danger{color:var(--bad)}
+  .rm-item.danger:hover{background:var(--bad-weak)}
+  .rm-sep{height:1px;background:var(--line2,var(--line));margin:3px 4px}
+  /* list source chip + tech/attack tags */
+  .card .chip.src{color:#fff;background:#1a4480;border-color:transparent;font-weight:650}
+  .card .tags-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+  .tag{font-size:11px;font-weight:650;border-radius:6px;padding:3px 9px;border:1px solid transparent;letter-spacing:.1px}
+  .tag.tech{color:var(--fg);background:var(--panel2);border-color:var(--line)}
+  .tag.atk{color:var(--high);background:var(--warn-weak)}
+  /* long CVSS 4.0 vectors must wrap inside the panel, not overflow */
+  .panel.mono{overflow-wrap:anywhere;word-break:break-word}
+  .tile .v.wrap{font-size:13px;font-weight:600;margin-top:6px;line-height:1.5;letter-spacing:0;overflow-wrap:anywhere;word-break:break-word;
+    display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+  /* affected products/versions: readable per-product rows, full width, no clamp */
+  .affected{display:flex;flex-direction:column;gap:10px}
+  .aff-row{display:grid;grid-template-columns:minmax(90px,180px) 1fr;gap:16px;align-items:baseline}
+  .aff-row+.aff-row{border-top:1px solid var(--line2,var(--line));padding-top:10px}
+  .aff-prod{font-weight:700;color:var(--fg);overflow-wrap:anywhere}
+  .aff-ranges{color:var(--mut);font-size:13px;line-height:1.6;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+  .aff-more{color:var(--faint);font-size:12px;font-style:italic}
+  /* PoC selection modal */
+  .modal{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.5);padding:20px}
+  .modal.hidden{display:none}
+  .modal-box{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);width:min(560px,100%);max-height:85vh;display:flex;flex-direction:column;overflow:hidden}
+  .modal-h{padding:16px 18px 10px}
+  .modal-h h3{margin:0;font-size:15px}
+  .modal-sub{display:block;margin-top:4px;font-size:12px;color:var(--mut)}
+  .poc-list{overflow:auto;padding:4px 10px;display:flex;flex-direction:column;gap:4px}
+  .poc-opt{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:9px;border:1px solid transparent;cursor:pointer;font-size:12.5px}
+  .poc-opt:hover{background:var(--panel2);border-color:var(--line)}
+  .poc-opt input{width:16px;height:16px;flex:0 0 auto;accent-color:#1a4480}
+  .poc-src{font-weight:650;color:var(--fg);flex:0 0 auto}
+  .poc-rank{color:var(--acc,#4a90d9);font-weight:650;font-size:11px}
+  .poc-url{color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 auto;min-width:0}
+  .poc-stars{color:var(--faint);flex:0 0 auto}
+  .modal-actions{display:flex;justify-content:flex-end;gap:10px;padding:12px 18px;border-top:1px solid var(--line2,var(--line))}
+  button.btn.ghost{background:transparent;color:var(--mut)}
+  button.btn.ghost:hover{color:var(--fg);border-color:var(--faint)}
+  @media(max-width:560px){.aff-row{grid-template-columns:1fr;gap:4px}}
+  .d-sub .ext-link{color:var(--acc,var(--mut));text-decoration:none;display:inline-flex;align-items:center;gap:3px;font-weight:600}
+  .d-sub .ext-link:hover{text-decoration:underline}
+  .d-sub .ext-link svg{width:13px;height:13px}
+  .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:20px}
+  .tile{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:13px 15px;box-shadow:var(--shadow-sm)}
+  .tile .k{font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);font-weight:600}
+  .tile .v{font-size:19px;font-weight:700;margin-top:6px;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+  .tile .v small{font-size:12px;font-weight:600;color:var(--mut)}
+  .section{margin-bottom:20px}
+  .section>.sh{display:flex;align-items:center;gap:8px;margin-bottom:11px}
+  .section .sh h3{margin:0;font-size:12px;font-weight:650;letter-spacing:.05em;text-transform:uppercase;color:var(--mut)}
+  .section .sh .cnt{font-size:11px;color:var(--faint)}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:15px 16px;box-shadow:var(--shadow-sm)}
+  .summary-ko{font-size:14.5px;line-height:1.7}
+  .mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Consolas,monospace;font-size:12.5px}
+  details.collapse{border:1px solid var(--line2);border-radius:10px;background:var(--panel2);margin-top:10px}
+  details.collapse>summary{cursor:pointer;padding:9px 13px;font-size:12px;color:var(--mut);list-style:none;display:flex;align-items:center;gap:7px;user-select:none}
+  details.collapse>summary::-webkit-details-marker{display:none}
+  details.collapse>summary .chev{transition:.2s;color:var(--faint)}
+  details.collapse[open]>summary .chev{transform:rotate(90deg)}
+  details.collapse .body{padding:0 13px 13px}
+  .en-orig{color:var(--mut);font-size:13px;line-height:1.6;padding-top:4px}
+  .translating{display:inline-flex;align-items:center;gap:8px;color:var(--warn);font-size:13px;font-weight:600}
+  .spinner{width:13px;height:13px;border:2px solid var(--warn);border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .hits{display:flex;flex-direction:column;gap:2px}
+  .hit{display:flex;align-items:center;gap:9px;padding:9px 11px;border-radius:9px;border:1px solid transparent;text-decoration:none;color:var(--fg);transition:.13s}
+  .hit:hover{background:var(--panel2);border-color:var(--line)}
+  .hit.top{background:var(--ok-weak);border-color:transparent}
+  .hit .rank{font-size:10px;font-weight:700;color:var(--ok);border:1px solid var(--ok);border-radius:6px;padding:1px 6px;flex:none}
+  .hit .src{font-size:11px;font-weight:600;color:var(--mut);flex:none;min-width:70px}
+  .hit .url{font-size:12px;color:var(--acc);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hit svg{width:13px;height:13px;color:var(--faint);flex:none;margin-left:auto}
+  .files{display:grid;grid-template-columns:70px 1fr;gap:9px 12px;align-items:start}
+  .files .fl{font-size:11px;font-weight:600;color:var(--faint);text-transform:uppercase;letter-spacing:.04em;padding-top:5px}
+  .files .fv{display:flex;flex-wrap:wrap;gap:6px}
+  a.file{display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--acc);font-size:12px;
+    border:1px solid var(--line);border-radius:8px;padding:5px 10px;background:var(--panel2);transition:.13s}
+  a.file:hover{border-color:var(--acc)}
+  a.file svg{width:13px;height:13px}
+  .none{color:var(--faint);font-size:12.5px}
+  pre.report{white-space:pre-wrap;word-break:break-word;background:var(--bg);border:1px solid var(--line);border-radius:10px;
+    padding:14px;font-family:ui-monospace,"SF Mono",Consolas,monospace;font-size:12px;line-height:1.6;max-height:420px;overflow:auto;margin:0}
+  .timeline{position:relative;padding-left:20px}
+  .timeline::before{content:"";position:absolute;left:4px;top:4px;bottom:4px;width:2px;background:var(--line)}
+  .tl-row{position:relative;padding:5px 0}
+  .tl-row::before{content:"";position:absolute;left:-19px;top:9px;width:9px;height:9px;border-radius:50%;background:var(--panel);border:2px solid var(--acc)}
+  .tl-row:first-child::before{background:var(--acc)}
+  .tl-row .tt{font-size:11px;color:var(--faint);font-variant-numeric:tabular-nums}
+  .tl-row .td{font-size:13px;font-weight:600;margin-top:1px}
+  .tl-row .tn{font-size:12.5px;color:var(--mut)}
+
+  /* pipeline stepper */
+  .step-panel{padding:16px 18px}
+  .step-note{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;margin-bottom:16px;color:var(--mut)}
+  .step-note.run{color:var(--acc)} .step-note.ok{color:var(--ok)} .step-note.warn{color:var(--bad)}
+  .step-note .run-dot{background:var(--acc)}
+  .stepper{display:flex;align-items:flex-start}
+  .step{display:flex;flex-direction:column;align-items:center;gap:8px;flex:0 0 auto;width:92px;text-align:center}
+  .sp-line{flex:1 1 auto;height:2px;background:var(--line);margin-top:13px;min-width:12px;border-radius:2px}
+  .sp-dot{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:12px;font-weight:700;border:2px solid var(--line);background:var(--panel);color:var(--faint);
+    font-variant-numeric:tabular-nums;transition:.2s}
+  .sp-lab{font-size:12px;font-weight:650;color:var(--mut);line-height:1.25}
+  .sp-sub{font-size:10px;color:var(--faint);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:-.02em}
+  .sp-el{display:block;font-size:10px;font-weight:600;color:var(--acc);font-variant-numeric:tabular-nums;margin-top:1px}
+  .step.done .sp-dot{background:var(--ok);border-color:var(--ok);color:#fff}
+  .step.done .sp-lab{color:var(--fg)}
+  .step.active .sp-dot{border-color:var(--acc);color:var(--acc);box-shadow:0 0 0 4px var(--acc-weak)}
+  .step.active .sp-lab{color:var(--acc);font-weight:750}
+  .step.parked .sp-dot{border-color:var(--bad);color:var(--bad);background:var(--bad-weak)}
+  .step.parked .sp-lab{color:var(--bad)}
+  .sp-spin{width:12px;height:12px;border:2px solid var(--acc);border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
+  @media (max-width:560px){
+    .stepper{flex-wrap:wrap;gap:4px 0;justify-content:flex-start}
+    .step{width:33%}
+    .sp-line{display:none}
+  }
+
+  @media (max-width:820px){
+    .brand{width:auto} .brand .tag{display:none}
+    main{grid-template-columns:1fr;height:auto}
+    .sidebar{flex-direction:row;overflow-x:auto;border-right:none;border-bottom:1px solid var(--line);padding:8px}
+    .nav-sect{display:none}
+    .nav-item{width:auto;white-space:nowrap}
+    .nav-item .ni-t{max-width:120px}
+    .view{padding:18px 16px 50px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M12 2.5 4 5.5v5.2c0 4.7 3.2 8.4 8 10.3 4.8-1.9 8-5.6 8-10.3V5.5L12 2.5Z" fill="#fff" fill-opacity=".18"/><path d="M12 2.5 4 5.5v5.2c0 4.7 3.2 8.4 8 10.3 4.8-1.9 8-5.6 8-10.3V5.5L12 2.5Z" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/><path d="m8.3 12 2.4 2.4 4.9-5" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </span>
+    <div><div class="name">CVE2Rule</div></div>
+  </div>
+  <div class="spacer"></div>
+  <div class="autocol" id="autocol">
+    <button class="autocol-toggle" id="autocol-toggle" title="자동 수집 설정" aria-haspopup="true">
+      <span class="ac-dot"></span><span class="ac-label">자동 수집</span><span class="ac-state" id="ac-state">OFF</span>
+      <svg class="ac-caret" viewBox="0 0 24 24" fill="none"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <div class="autocol-pop hidden" id="autocol-pop"></div>
+  </div>
+  <span class="clock" id="clock"></span>
+  <button class="icon-btn" id="theme" title="테마 전환" aria-label="테마 전환"></button>
+</header>
+
+<main>
+  <nav class="sidebar"><div id="nav"></div></nav>
+  <section class="content" id="content"></section>
+</main>
+<div class="toasts" id="toasts"></div>
+<div class="rowmenu hidden" id="rowmenu"></div>
+<div class="modal hidden" id="modal"></div>
+
+<script>
+const GROUPS = [
+  ["all","CVE 목록","var(--acc)"],
+  ["in_progress","검증 진행 중","var(--acc)"],
+  ["done","검증 완료","var(--ok)"],
+  ["needs_human","ISSUE","var(--bad)",true],
+];
+// 'all' = 수집된 전체 CVE(상태 무관) 마스터 목록. 검증을 걸어도 목록에서 사라지지 않고 상태 칩만 바뀐다.
+const BOARD_KEYS = ["waiting","in_progress","done","needs_human"];   // _board가 주는 실제 상태 그룹 키
+const TITLE = {};
+const STATUS_KO = {poc_found:"미검증",validating:"검증 중",lab_ready:"랩 준비",reproduced:"재현됨",
+  rule_draft:"룰 초안",validated:"룰 검증됨",reported:"검증 완료",needs_human:"ISSUE"};
+let sel=null, view="all", board={}, online=null, filter="", detailSig="";
+function boardAll(){
+  return [...(board.waiting||[]),...(board.in_progress||[]),...(board.done||[]),...(board.needs_human||[])];
+}
+function viewList(v){return v==="all"?boardAll():(board[v]||[]);}
+let refreshing=false, refreshStage=null;
+let sevFilter={CRITICAL:true, HIGH:true};
+try{const s=JSON.parse(localStorage.getItem("c2r-sev")||"null");if(s)sevFilter=s;}catch(e){}
+let sortMode="risk";
+try{sortMode=localStorage.getItem("c2r-sort")||"risk";}catch(e){}
+if(!["risk","cvss","recent"].includes(sortMode))sortMode="risk";
+// 악용 위험순: KEV 등재 → EPSS → CVSS. 실제로 악용되고 있는 것부터 본다.
+function riskKey(c){return [c.kev?1:0, c.epss??-1, c.cvss??-1];}
+function cmpDesc(a,b){for(let i=0;i<a.length;i++){if(a[i]!==b[i])return b[i]-a[i];}return 0;}
+function sortItems(items){
+  const by={risk:(a,b)=>cmpDesc(riskKey(a),riskKey(b)),
+    cvss:(a,b)=>(b.cvss??-1)-(a.cvss??-1),
+    recent:(a,b)=>(b.published||b.first_seen||"").localeCompare(a.published||a.first_seen||"")}[sortMode];
+  return by?items.slice().sort(by):items;
+}
+function epssPct(e){return e==null?null:(e*100>=10?Math.round(e*100):(e*100).toFixed(1))+"%";}
+
+function esc(s){return (s??"").toString().replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+async function jget(u){const r=await fetch(u);return r.json();}
+async function jpost(u,body){const o={method:"POST"};if(body!==undefined){o.headers={"Content-Type":"application/json"};o.body=JSON.stringify(body);}const r=await fetch(u,o);return r.json();}
+function kst(iso){if(!iso)return "-";const d=new Date(iso);if(isNaN(d))return esc(iso);
+  return d.toLocaleString("ko-KR",{timeZone:"Asia/Seoul",hour12:false,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"})+" KST";}
+function kstT(iso){if(!iso)return "";const d=new Date(iso);if(isNaN(d))return esc((iso||"").slice(11,16));
+  return d.toLocaleString("ko-KR",{timeZone:"Asia/Seoul",hour12:false,month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"});}
+function sev(score){const s=parseFloat(score);if(isNaN(s))return null;
+  if(s>=9)return{l:"CRITICAL",c:"var(--crit)"};if(s>=7)return{l:"HIGH",c:"var(--high)"};
+  if(s>=4)return{l:"MEDIUM",c:"var(--med)"};return{l:"LOW",c:"var(--low)"};}
+
+/* pipeline flow: poc_found →[랩 구축]→ lab_ready →[재현]→ reproduced →[룰 작성]→ rule_draft →[룰 검증]→ validated →[보고서]→ reported */
+const FLOW_ORDER = {poc_found:0, lab_ready:1, reproduced:2, rule_draft:3, validated:4, reported:5};
+const STEPS = [["랩 구축","lab_ready"],["재현·캡처","reproduced"],["탐지 룰 작성","rule_draft"],["룰 검증","validated"],["보고서","reported"]];
+const WORK_KO = {poc_found:"랩 구축 중", lab_ready:"재현·캡처 중", reproduced:"탐지 룰 작성 중",
+  rule_draft:"탐지 룰 검증 중", validated:"보고서 작성 중"};   // 현재 돌고있는 작업(= 다음 단계 생성)
+function stageLabel(st){return WORK_KO[st]||"검증 중";}
+function elapsedStr(iso){const t=Date.parse(iso);if(isNaN(t))return"";let s=Math.max(0,Math.floor((Date.now()-t)/1000));
+  const m=Math.floor(s/60);s=s%60;return m?`${m}분 ${s}초`:`${s}초`;}
+function maxReached(events){let m=0;(events||[]).forEach(e=>{const o=FLOW_ORDER[e.dst];if(o!=null)m=Math.max(m,o);});return m;}
+
+/* theme */
+function curTheme(){let t=null;try{t=localStorage.getItem("c2r-theme")}catch(e){}return t||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");}
+function applyTheme(t){document.documentElement.setAttribute("data-theme",t);
+  const sun='<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="4.2" stroke="currentColor" stroke-width="1.7"/><path d="M12 2.5v2M12 19.5v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M2.5 12h2M19.5 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
+  const moon='<svg viewBox="0 0 24 24" fill="none"><path d="M20 13.5A8 8 0 1 1 10.5 4a6.3 6.3 0 0 0 9.5 9.5Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>';
+  document.getElementById("theme").innerHTML=t==="dark"?sun:moon;}
+function toggleTheme(){const t=curTheme()==="dark"?"light":"dark";try{localStorage.setItem("c2r-theme",t)}catch(e){}applyTheme(t);}
+
+/* connection */
+function setConn(ok){online=ok;}   // 상단 '실시간 연결됨' 칩 제거됨 — 상태만 내부 보관
+
+/* filters + card */
+function matchFilter(c){if(!filter)return true;const f=filter.toLowerCase();
+  return (c.cve||"").toLowerCase().includes(f)||(c.summary||"").toLowerCase().includes(f)||(c.summary_ko||"").toLowerCase().includes(f);}
+function sevPasses(c){const a=Object.keys(sevFilter).filter(k=>sevFilter[k]);if(!a.length)return true;const sv=sev(c.cvss);return sv?a.includes(sv.l):true;}
+// 카드/마스터 목록용 상태 칩: 실행 중이면 '검증 중'(단계명), 아니면 현재 상태. poc_found(미검증)은 중립 색.
+function statusChip(c){
+  if(c.running) return `<span class="chip run"><span class="run-dot"></span>${stageLabel(c.status)}</span>`;
+  const ko=STATUS_KO[c.status]; if(!ko) return "";
+  const cls=c.status==="poc_found"?"st-new":c.status==="needs_human"?"st-issue":
+    c.status==="reported"?"st-done":"st-prog";
+  return `<span class="chip stat ${cls}">${esc(ko)}</span>`;
+}
+function cardHTML(c){
+  const chips=[];const sv=sev(c.cvss);
+  if(c.kev) chips.push(`<span class="chip kev" title="CISA KEV 등재: 실제 악용 확인">KEV</span>`);
+  if(c.cvss!=null&&sv) chips.push(`<span class="chip sev" style="background:${sv.c}">${sv.l} ${c.cvss}</span>`);
+  if(c.epss!=null) chips.push(`<span class="chip epss" title="FIRST EPSS: 30일 내 악용 확률">EPSS ${epssPct(c.epss)}</span>`);
+  if(c.poc_total!=null) chips.push(`<span class="chip poc">PoC ${c.poc_total}</span>`);
+  if(c.lab_ready) chips.push(`<span class="chip rp-lab" title="vulhub 환경이 있어 재현 성공 가능성이 높음">랩 제공</span>`);
+  chips.push(statusChip(c));
+  const desc = c.summary_ko || c.summary;
+  const tg=[...(c.tech||[]).map(t=>`<span class="tag tech">${esc(t)}</span>`),
+            ...(c.attack||[]).map(t=>`<span class="tag atk">${esc(t)}</span>`)].join("");
+  return `<div class="card ${sel===c.cve?'sel':''}" data-cve="${c.cve}">
+    <div class="crow"><span class="cve">${c.cve}</span><span class="chips">${chips.join("")}</span>
+      <button class="kebab" data-kebab="${c.cve}" title="옵션" aria-label="옵션">⋮</button></div>
+    <div class="sum">${esc(desc)||"<i style='color:var(--faint)'>설명 없음</i>"}</div>
+    ${tg?`<div class="tags-row">${tg}</div>`:""}</div>`;
+}
+function bindCards(el){
+  el.querySelectorAll(".card").forEach(c=>c.onclick=()=>showDetail(c.dataset.cve));
+  el.querySelectorAll(".kebab").forEach(k=>k.onclick=(e)=>{e.stopPropagation();
+    if(_menuCve===k.dataset.kebab){closeRowMenu();return;} openRowMenu(k.dataset.kebab,k);});
+}
+function boardFind(cve){for(const k of BOARD_KEYS){const it=(board[k]||[]).find(x=>x.cve===cve);if(it)return{stage:k,item:it};}return null;}
+
+/* ---------- list-row option menu (⋮) ---------- */
+let _menuCve=null;
+function rowActions(c){
+  const a=[];
+  if(c.status==="poc_found" && !c.running) a.push({k:"validate",t:"검증 시작"});
+  if(c.status==="needs_human" && !c.running) a.push({k:"retry", t:"재시도"});
+  if(c.running) a.push({k:"stop",t:"검증 중지"});
+  a.push({k:"open",t:"상세 보기"});
+  // 대기(poc_found)·수집 상태는 랩·도커·파일 잔재가 없으니 DB 행만 지우는 '목록에서 삭제'
+  if(!c.running && (c.status==="poc_found" || c.status==="collected")) a.push({k:"delist",t:"목록에서 삭제",danger:true});
+  // 그 외(산출물 있음)는 컨테이너·pcap·work 까지 완전 제거
+  if(!c.running && c.status!=="poc_found" && c.status!=="collected") a.push({k:"purge",t:"제거",danger:true});
+  return a;
+}
+function closeRowMenu(){const m=document.getElementById("rowmenu");if(m){m.classList.add("hidden");m.innerHTML="";}_menuCve=null;}
+function openRowMenu(cve,btn){
+  const f=boardFind(cve); if(!f){return;}
+  const m=document.getElementById("rowmenu");
+  const acts=rowActions(f.item);
+  m.innerHTML=acts.map(a=>a.danger?`<div class="rm-sep"></div><button class="rm-item danger" data-k="${a.k}">${a.t}</button>`
+    :`<button class="rm-item" data-k="${a.k}">${a.t}</button>`).join("");
+  m.classList.remove("hidden");
+  const r=btn.getBoundingClientRect(), mw=170;
+  let left=r.right-mw; if(left<8)left=8;
+  m.style.left=left+"px"; m.style.top=(r.bottom+6)+"px";
+  _menuCve=cve;
+  m.querySelectorAll(".rm-item").forEach(b=>b.onclick=(e)=>{e.stopPropagation();const k=b.dataset.k;closeRowMenu();doRowAction(cve,k);});
+}
+function doRowAction(cve,k){
+  if(k==="open")     return showDetail(cve);
+  if(k==="stop")     return stopJob(cve);
+  if(k==="delist")   return delistCve(cve);
+  if(k==="purge")    return purgeCve(cve);
+  if(k==="validate") return openPocModal(cve);   // PoC 선택 모달
+  if(k==="retry")    return retryCve(cve);
+  return act(cve,k);
+}
+function sigFor(cve){const f=boardFind(cve);return f?`${f.stage}|${f.item.status}|${f.item.running?1:0}|${f.item.poc_total}`:"gone";}
+
+/* ---------- sidebar nav ---------- */
+function navIcon(k){return{
+  all:'<svg viewBox="0 0 24 24" fill="none"><path d="M8 6h12M8 12h12M8 18h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="3.5" cy="6" r="1.3" fill="currentColor"/><circle cx="3.5" cy="12" r="1.3" fill="currentColor"/><circle cx="3.5" cy="18" r="1.3" fill="currentColor"/></svg>',
+  in_progress:'<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.7"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>',
+  done:'<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8"/><path d="m8.5 12 2.4 2.4 4.6-4.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  needs_human:'<svg viewBox="0 0 24 24" fill="none"><path d="M12 4 3 20h18L12 4Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 10v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="17" r="1" fill="currentColor"/></svg>',
+  overview:'<svg viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="7.5" height="7.5" rx="1.6" stroke="currentColor" stroke-width="1.7"/><rect x="13.5" y="3" width="7.5" height="5" rx="1.6" stroke="currentColor" stroke-width="1.7"/><rect x="13.5" y="11" width="7.5" height="10" rx="1.6" stroke="currentColor" stroke-width="1.7"/><rect x="3" y="14" width="7.5" height="7" rx="1.6" stroke="currentColor" stroke-width="1.7"/></svg>',
+}[k];}
+function buildNav(){
+  const el=document.getElementById("nav");
+  el.innerHTML=
+    `<div class="nav-sect">파이프라인</div>`
+    +GROUPS.map(([k,label,color,exc])=>`
+    <button class="nav-item ${exc?'exc':''}" data-view="${k}">
+      <span class="ni-ic">${navIcon(k)}</span><span class="ni-t">${TITLE[k]||label}</span>
+      <span class="ni-n" data-nav-n="${k}">0</span></button>`).join("")
+    +`<div class="nav-sect" style="margin-top:12px">환경</div>`
+    +`<button class="nav-item" data-view="settings"><span class="ni-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h4l13-13a1.5 1.5 0 0 0-4-4L3 17v4"/><path d="M14.5 5.5l4 4"/><path d="M12 8 7 3 3 7l5 5"/><path d="M7 8 5.5 9.5"/><path d="M16 12l5 5-4 4-5-5"/><path d="M16 17 14.5 18.5"/></svg></span><span class="ni-t">설정</span></button>`;
+  el.querySelectorAll(".nav-item").forEach(b=>b.onclick=()=>showView(b.dataset.view));
+}
+function renderNav(){
+  for(const [k] of GROUPS){const n=document.querySelector(`[data-nav-n="${k}"]`);if(n)n.textContent=viewList(k).length;}
+  document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.view===view));
+}
+
+/* ---------- content: list view ---------- */
+const _tried=new Set();
+// summary_ko is produced by the 최신화 preprocessing step; detail view can still translate on demand.
+async function translateCVE(cve){if(_tried.has(cve))return;_tried.add(cve);
+  try{await fetch(`/api/cve/${cve}/translate`,{method:"POST"});}catch(e){}
+  if(sel===cve){detailSig="";renderDetail(cve);}}
+
+function showView(stage){
+  view=stage; sel=null; detailSig=""; closeStream();
+  if(location.hash)history.replaceState(null,"",location.pathname);
+  if(stage==="settings"){renderNav();renderSettings();return;}
+  const g=GROUPS.find(x=>x[0]===stage); const isCve=stage==="all";
+  document.getElementById("content").innerHTML=`<div class="view">
+    <div class="view-head">
+      <span class="vh-dot" style="background:${g[2]}"></span><h2>${TITLE[stage]||g[1]}</h2>
+      <span class="vh-n" id="view-n">0</span>
+      ${isCve?`<div class="head-actions">
+        <button class="collect-btn" id="collect-open" title="CVE 번호를 입력해 특정 CVE를 바로 수집 (24시간 창과 무관)">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>번호로 수집</button>
+        <button class="refresh-btn" id="refresh" title="신규 CVE 수동 조회 · 최근 24시간 (NVD·FIRST EPSS)">
+          <svg class="ric" viewBox="0 0 24 24" fill="none"><path d="M20 11a8 8 0 1 0-.86 4.6M20 5.5V10h-4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span id="refresh-t">최신화</span></button></div>`:""}
+    </div>
+    ${isCve?'<div class="stats" id="stats"></div>':""}
+    <div class="view-tools">
+      <div class="search"><svg viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="m20 20-3-3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <input id="q" placeholder="CVE 번호 또는 키워드 검색" autocomplete="off"></div>
+      <div class="tool-row">
+        <div class="sevfilter"><span class="sf-label">심각도</span>
+          <button class="sevbtn crit" data-sev="CRITICAL">Critical</button>
+          <button class="sevbtn high" data-sev="HIGH">High</button></div>
+        <select class="sortsel grow" id="sortsel" aria-label="정렬">
+          <option value="risk">악용 위험순</option><option value="cvss">CVSS순</option><option value="recent">최신 공개순</option></select>
+      </div>
+    </div>
+    <div id="content-list"></div></div>`;
+  const q=document.getElementById("q"); if(q){q.value=filter;
+    q.addEventListener("input",e=>{filter=e.target.value.trim();renderList();});}
+  document.querySelectorAll(".sevbtn").forEach(b=>{const kk=b.dataset.sev; b.classList.toggle("active",!!sevFilter[kk]);
+    b.onclick=()=>{sevFilter[kk]=!sevFilter[kk];b.classList.toggle("active",sevFilter[kk]);
+      try{localStorage.setItem("c2r-sev",JSON.stringify(sevFilter));}catch(e){} renderList();};});
+  const ss=document.getElementById("sortsel"); if(ss){ss.value=sortMode;
+    ss.onchange=()=>{sortMode=ss.value;try{localStorage.setItem("c2r-sort",sortMode);}catch(e){}renderList();};}
+  const rb=document.getElementById("refresh"); if(rb){rb.onclick=doRefresh; if(refreshing)setRefreshBusy(stageKo(refreshStage));}
+  const cbtn=document.getElementById("collect-open"); if(cbtn)cbtn.onclick=openCollectModal;
+  if(isCve)syncRefreshState();   // 자동 수집 등으로 서버가 수집 중이면 '최신화' 버튼에 진행 표시
+  renderNav(); renderList();
+}
+async function renderSettings(){
+  if(!document.getElementById("set-css")){document.head.insertAdjacentHTML("beforeend",`<style id="set-css">
+    .set-card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:14px}
+    .set-card h3{margin:0 0 10px;font-size:14px;font-weight:720}
+    .set-row{display:flex;flex-direction:column;gap:5px;margin-bottom:12px;font-size:13px;font-weight:600}
+    .set-row input{padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);color:var(--fg);font-size:13px}
+    .set-chk{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;margin-bottom:8px;cursor:pointer}
+    .btn-primary{background:var(--acc);color:#fff;border:none;border-radius:9px;padding:10px 20px;font-size:13px;font-weight:700;cursor:pointer}
+    .btn-primary:hover{filter:brightness(1.05)}
+    .env-chips{display:flex;flex-wrap:wrap;gap:8px}
+    .env-chip{font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px;border:1px solid var(--line)}
+    .env-chip.ok{color:var(--ok);border-color:var(--ok)} .env-chip.no{color:var(--bad);border-color:var(--bad)}
+    .st-ok{color:var(--ok);font-size:11px;font-weight:700;margin-left:6px}
+    .st-no{color:var(--mut);font-size:11px;font-weight:700;margin-left:6px}
+  </style>`);}
+  const s=await jget("/api/settings").catch(()=>null);
+  const C=document.getElementById("content");
+  if(!s){C.innerHTML='<div class="view"><p>설정을 불러오지 못했습니다.</p></div>';return;}
+  const stat=(ok)=>ok?'<span class="st-ok">설정됨</span>':'<span class="st-no">미설정</span>';
+  const env=(ok,label)=>`<span class="env-chip ${ok?'ok':'no'}">${ok?'✓':'✗'} ${label}</span>`;
+  const vers=s.cvss_versions||["v3","v4"];
+  C.innerHTML=`<div class="view">
+    <div class="view-head"><span class="vh-dot" style="background:var(--acc)"></span><h2>설정</h2></div>
+    <div class="set-card"><h3>환경 상태</h3><div class="env-chips">`
+    +env(s.env.docker,"Docker")+env(s.env.tshark,"tshark")+env(s.env.claude,"claude CLI")
+    +env(s.keys.nvd_api_key,"NVD 키")+env(s.keys.github_token,"GitHub 토큰")+env(s.keys.anthropic_api_key,"Anthropic 키")
+    +`</div></div>
+    <div class="set-card"><h3>API 키 / 토큰</h3>
+      <label class="set-row"><span>NVD API Key ${stat(s.keys.nvd_api_key)}</span><input type="password" id="set-nvd" placeholder="새 값 입력 시에만" autocomplete="off"></label>
+      <label class="set-row"><span>GitHub Token ${stat(s.keys.github_token)}</span><input type="password" id="set-gh" placeholder="새 값 입력 시에만" autocomplete="off"></label>
+      <label class="set-row"><span>Anthropic API Key ${stat(s.keys.anthropic_api_key)}</span><input type="password" id="set-anth" placeholder="claude 로그인 대신 쓸 때만" autocomplete="off"></label>
+    </div>
+    <div class="set-card"><h3>NVD 수집 — CVSS 버전</h3>
+      <label class="set-chk"><input type="checkbox" id="ver-v3" ${vers.includes("v3")?"checked":""}> CVSS v3.1</label>
+      <label class="set-chk"><input type="checkbox" id="ver-v4" ${vers.includes("v4")?"checked":""}> CVSS v4.0</label>
+    </div>
+    <div><button class="btn-primary" id="set-save">저장</button></div>
+  </div>`;
+  document.getElementById("set-save").onclick=async()=>{
+    const g=(id)=>document.getElementById(id).value.trim();
+    const body={};
+    if(g("set-nvd"))body.nvd_api_key=g("set-nvd");
+    if(g("set-gh"))body.github_token=g("set-gh");
+    if(g("set-anth"))body.anthropic_api_key=g("set-anth");
+    const vv=[];if(document.getElementById("ver-v3").checked)vv.push("v3");if(document.getElementById("ver-v4").checked)vv.push("v4");
+    body.cvss_versions=vv;
+    try{await jpost("/api/settings",body);toast("설정을 저장했습니다.","ok");renderSettings();}
+    catch(e){toast("저장 실패","err");}
+  };
+}
+
+function renderStats(){
+  const el=document.getElementById("stats"); const s=board.stats; if(!el||!s) return;
+  const t=(k,v,u)=>`<div class="stat"><div class="k">${k}</div><div class="v">${v??0}<small>${u}</small></div></div>`;
+  el.innerHTML=t("오늘 수집",s.today,"건")+t("PoC 확보",s.poc,"건")+t("검증 완료",s.done,"건")+t("생성 탐지 룰",s.rules,"개");
+}
+function renderList(){
+  renderStats();
+  const items=sortItems(viewList(view).filter(c=>matchFilter(c)&&sevPasses(c)));
+  const vn=document.getElementById("view-n"); if(vn) vn.textContent=items.length;
+  const el=document.getElementById("content-list"); if(!el) return;
+  el.innerHTML=items.map(cardHTML).join("")
+    || `<div class="list-empty">${view==="all"?"수집된 CVE가 없습니다. ‘최신화’ 또는 ‘번호로 수집’으로 CVE를 추가하세요.":"항목이 없습니다."}</div>`;
+  bindCards(el);
+}
+
+/* ---------- content: detail view ---------- */
+/* 영향받는 버전: NVD CPE/GHSA 문자열을 제품별로 묶어 읽기 쉽게 (버전은 정확해야 하므로 AI 요약 금지) */
+function groupAffected(list){
+  const order=[], g={};
+  (list||[]).forEach(s=>{
+    s=String(s).trim(); if(!s) return;
+    let prod, rng;
+    const ci=s.indexOf(":");
+    if(ci>-1){ prod=s.slice(0,ci).trim(); rng=s.slice(ci+1).trim(); }
+    else { const m=s.match(/^(\S+)\s+([<>=].*)$/); if(m){prod=m[1];rng=m[2].trim();} else {prod=s;rng="";} }
+    if(!(prod in g)){ g[prod]=[]; order.push(prod); }
+    if(rng && !g[prod].includes(rng)) g[prod].push(rng);
+  });
+  return order.map(p=>({product:p, ranges:g[p]}));
+}
+function affectedSection(list){
+  let g=groupAffected(list);
+  if(!g.length)
+    return `<div class="section"><div class="sh"><h3>영향받는 버전</h3></div><div class="panel"><span class="none">NVD CPE(Affected Products) 정보 없음 — NVD 분석 완료 시 표시됩니다</span></div></div>`;
+  g=g.slice().sort((a,b)=>(b.ranges.length>0)-(a.ranges.length>0));   // 구체적 버전 범위가 있는 제품 먼저
+  const RMAX=6;
+  const row=x=>{
+    const rs=(x.ranges.length?x.ranges.slice():["전체 버전"]);
+    rs.sort((a,b)=>(a.includes("<")?0:1)-(b.includes("<")?0:1));       // 범위(>= <) 먼저, 고정버전(= v) 나중
+    const shown=rs.slice(0,RMAX).map(esc).join(" · ");
+    const extra=rs.length>RMAX?` <span class="aff-more">외 ${rs.length-RMAX}개</span>`:"";
+    return `<div class="aff-row"><span class="aff-prod">${esc(x.product)}</span><span class="aff-ranges">${shown}${extra}</span></div>`;
+  };
+  const CAP=8, head=g.slice(0,CAP).map(row).join(""), rest=g.slice(CAP);
+  const more=rest.length?`<details class="collapse" style="margin-top:10px"><summary><svg class="chev" viewBox="0 0 24 24" fill="none" width="12" height="12"><path d="m9 6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>외 ${rest.length}개 제품</summary><div class="body"><div class="affected">${rest.map(row).join("")}</div></div></details>`:"";
+  return `<div class="section"><div class="sh"><h3>영향받는 버전</h3><span class="cnt">${g.length}개 제품</span></div><div class="panel affected">${head}</div>${more}</div>`;
+}
+function statusClass(st){if(st==="needs_human")return"sb-needs_human";
+  if(st==="reported")return"sb-done";if(st==="poc_found")return"sb-new";return"sb-run";}
+function stepperHTML(d){
+  const parked = d.status==="needs_human";
+  const cur = parked ? maxReached(d.events) : (FLOW_ORDER[d.status] ?? 0);
+  const running = !!d.running;
+  const started = (running && d.job_started) ? d.job_started : null;
+  const nodes = STEPS.map((s,i)=>{
+    const reach=i+1; let cls,mark;
+    if(cur>=reach){cls="done";mark="✓";}
+    else if(!parked && cur===i && running){cls="active";mark='<span class="sp-spin"></span>';}
+    else if(parked && cur===i){cls="parked";mark="!";}
+    else {cls="pending";mark=String(i+1);}
+    const el=(cls==="active"&&started)?`<span class="sp-el" data-start="${esc(started)}">${elapsedStr(started)}</span>`:"";
+    return `<div class="step ${cls}"><div class="sp-dot">${mark}</div>
+      <div class="sp-lab">${s[0]}</div>${el}</div>`;
+  }).join('<div class="sp-line"></div>');
+  let note;
+  if(parked) note=`<div class="step-note warn">⚠ ISSUE — 자동 흐름 밖에서 멈춤 · ‘재시도’로 막힌 단계부터 다시 실행 (아래 진행 이력 참고)</div>`;
+  else if(d.status==="reported") note=`<div class="step-note ok">✓ 검증 완료 · 보고서 생성됨</div>`;
+  else if(running) note=`<div class="step-note run"><span class="run-dot"></span>${stageLabel(d.status)}${started?` · <span class="sp-el" data-start="${esc(started)}" style="color:inherit;display:inline">${elapsedStr(started)}</span> 경과`:""}</div>`;
+  else note=`<div class="step-note">검증 시작 전 — ‘검증 시작’을 누르면 랩 구축부터 진행됩니다</div>`;
+  return `<div class="section"><div class="sh"><h3>검증 과정</h3></div>
+    <div class="panel step-panel">${note}<div class="stepper">${nodes}</div></div></div>`;
+}
+/* ---------- live pipeline stream (SSE) ---------- */
+let _es=null,_esCve=null,_logbuf={};
+function closeStream(){if(_es){try{_es.close();}catch(e){}_es=null;_esCve=null;}}
+function startStream(cve){
+  if(_es&&_esCve===cve)return;
+  closeStream(); _esCve=cve; if(_logbuf[cve]==null)_logbuf[cve]="";
+  let es; try{es=new EventSource(`/api/cve/${cve}/stream`);}catch(e){_esCve=null;return;}
+  _es=es;
+  es.addEventListener("log",e=>{try{const d=JSON.parse(e.data);
+    _logbuf[cve]=(_logbuf[cve]+d.text).slice(-24000);
+    const el=document.getElementById("live-log");
+    if(el){el.textContent=_logbuf[cve];el.scrollTop=el.scrollHeight;}}catch(x){}});
+  es.addEventListener("status",e=>{if(sel===cve){detailSig="";renderDetail(cve);}});
+  es.addEventListener("done",e=>{closeStream();if(sel===cve){detailSig="";setTimeout(()=>renderDetail(cve),250);}});
+  es.onerror=()=>{};
+}
+function showDetail(cve){sel=cve;detailSig=sigFor(cve);
+  if(location.hash!=="#"+cve)history.replaceState(null,"","#"+cve);   // deep link: /#CVE-YYYY-NNNN
+  renderDetail(cve);}
+async function renderDetail(cve){
+  const root=document.getElementById("content");
+  if(!document.getElementById("rule-css")){document.head.insertAdjacentHTML("beforeend",`<style id="rule-css">
+    .rules-panel{padding:0;overflow:hidden}
+    .prov-row{padding:11px 13px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:7px;background:var(--panel)}
+    .prov{display:flex;gap:10px;font-size:12px;align-items:baseline}
+    .prov-k{color:var(--faint);font-weight:650;min-width:56px;flex:none}
+    .prov-v{color:var(--acc);word-break:break-all;min-width:0}
+    .prov-v a{display:block;color:var(--acc)}
+    .prov-v.mono{color:var(--mut);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px}
+    .rule-file{border-bottom:1px solid var(--line)}.rule-file:last-child{border-bottom:none}
+    .rf-head{display:flex;align-items:center;gap:10px;padding:10px 13px;background:var(--panel2)}
+    .rf-name{font-weight:680;font-size:12.5px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+    .rf-sig{font-size:11px;color:var(--faint);font-weight:600}
+    .rf-copy{margin-left:auto;font:inherit;font-size:11.5px;font-weight:650;border:1px solid var(--line);background:var(--panel);color:var(--mut);border-radius:7px;padding:4px 11px;cursor:pointer}
+    .rf-copy:hover{border-color:var(--faint);color:var(--fg)}
+    .rule-body{margin:0;padding:13px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.6;color:var(--fg);white-space:pre;overflow:auto;max-height:420px}
+    .live-log{margin:0;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:13px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;line-height:1.55;color:var(--mut);white-space:pre-wrap;word-break:break-all;overflow:auto;max-height:300px}
+    .issue-card{background:var(--bad-weak);border:1px solid var(--bad);border-radius:14px;padding:15px 17px;margin-bottom:18px}
+    .ic-head{display:flex;align-items:center;gap:9px;font-weight:720;font-size:15px;color:var(--bad);margin-bottom:8px}
+    .ic-head svg{width:19px;height:19px;flex:none}
+    .ic-body{font-size:13px;color:var(--fg);line-height:1.65;margin-bottom:13px}
+    .ic-act{display:flex;gap:9px;flex-wrap:wrap}
+  </style>`);}
+  const d=await jget("/api/cve/"+cve);
+  const back=`<button class="back" onclick="showView(view)"><svg viewBox="0 0 24 24" fill="none"><path d="M15 6l-6 6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>목록으로</button>`;
+  if(d.error){root.innerHTML=`<div class="view">${back}<div class="list-empty">${esc(d.error)}</div></div>`;return;}
+  const a=d.artifacts||{};
+  const fileLink=(p)=>`<a class="file" href="/api/cve/${cve}/file?path=${encodeURIComponent(p)}"><svg viewBox="0 0 24 24" fill="none"><path d="M13 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9l-6-6Z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M13 3v6h6" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>${esc(p)}</a>`;
+  const extLink='<svg viewBox="0 0 24 24" fill="none"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const hits=(d.poc.hits||[]).map((h,i)=>{const url=h.url||h.link||"#";
+    return `<a class="hit ${i===0?'top':''}" href="${esc(url)}" target="_blank" rel="noopener">
+      ${i===0?'<span class="rank">★ 1순위</span>':''}<span class="src">${esc(h.source||"PoC")}</span>
+      <span class="url">${esc(url)}</span>${extLink}</a>`;}).join("")||'<div class="none">공개 PoC 참조 없음</div>';
+  const allEv=d.events||[];
+  // 현재 시도 = 가장 최근 poc_found(재큐) 이후. 이전 수집·실패 시도는 접어서 보여준다(로그는 보존).
+  let _start=0; for(let i=allEv.length-1;i>=0;i--){if(allEv[i].dst==="poc_found"){_start=i;break;}}
+  const curEv=allEv.slice(_start), pastEv=allEv.slice(0,_start);
+  const tlRow=e=>`<div class="tl-row"><div class="tt">${kstT(e.at)}</div><div class="td">${esc(STATUS_KO[e.dst]||e.dst)}</div>${e.note?`<div class="tn">${esc(e.note)}</div>`:""}</div>`;
+  const evts=curEv.slice().reverse().map(tlRow).join("")||'<div class="none">이력 없음</div>';
+  const pastHTML=pastEv.length?`<details class="collapse" style="margin-top:10px"><summary><svg class="chev" viewBox="0 0 24 24" fill="none" width="12" height="12"><path d="m9 6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>이전 이력 ${pastEv.length}건 (이전 수집·시도)</summary><div class="body"><div class="timeline">${pastEv.slice().reverse().map(tlRow).join("")}</div></div></details>`:"";
+  let sumHTML;
+  if(d.summary_ko){sumHTML=`<div class="summary-ko">${esc(d.summary_ko)}</div>
+    <details class="collapse"><summary><svg class="chev" viewBox="0 0 24 24" fill="none" width="12" height="12"><path d="m9 6 6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>원문(EN) 보기</summary>
+    <div class="body"><div class="en-orig">${esc(d.summary)}</div></div></details>`;}
+  else if(d.summary){sumHTML=`<div class="translating"><span class="spinner"></span>AI 요약 생성 중…</div>
+    <div class="en-orig" style="margin-top:8px">${esc(d.summary)}</div>`;translateCVE(cve);}
+  else sumHTML=`<div class="none">설명 없음</div>`;
+  let rep="";
+  if(a.report){const t=await (await fetch(`/api/cve/${cve}/report`)).text();
+    rep=`<div class="section"><div class="sh"><h3>탐지 보고서</h3><span class="cnt">REPORT.md</span></div><pre class="report">${esc(t)}</pre></div>`;}
+  let rulesHTML="";
+  const rl=await jget(`/api/cve/${cve}/rules`).catch(()=>null);
+  if(rl&&rl.files&&rl.files.length){
+    const files=rl.files.map(f=>`<div class="rule-file"><div class="rf-head"><span class="rf-name">${esc(f.name)}</span><span class="rf-sig">${f.sigs} 시그니처</span><button class="rf-copy" data-rule="${encodeURIComponent(f.text)}" onclick="copyRule(this)">복사</button></div><pre class="rule-body">${esc(f.text)}</pre></div>`).join("");
+    const pv=rl.provenance||{};
+    const provHTML=((pv.pocs&&pv.pocs.length)||(pv.captures&&pv.captures.length))?`<div class="prov-row">${pv.pocs&&pv.pocs.length?`<div class="prov"><span class="prov-k">출처 PoC</span><span class="prov-v">${pv.pocs.map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a>`).join("")}</span></div>`:""}${pv.captures&&pv.captures.length?`<div class="prov"><span class="prov-k">캡처</span><span class="prov-v mono">${pv.captures.map(esc).join(" · ")}</span></div>`:""}</div>`:"";
+    rulesHTML=`<div class="section"><div class="sh"><h3>탐지 룰</h3><span class="cnt">Suricata/Snort</span></div><div class="panel rules-panel">${provHTML}${files}</div></div>`;
+  }
+  const liveHTML = d.running ? `<div class="section"><div class="sh"><h3>실시간 진행</h3><span class="cnt"><span class="run-dot"></span> 스트리밍</span></div><pre class="live-log" id="live-log">${esc(_logbuf[cve]||"파이프라인 로그를 기다리는 중…")}</pre></div>` : "";
+  const issueHTML=(d.status==="needs_human"&&d.issue)?`<div class="issue-card"><div class="ic-head"><svg viewBox="0 0 24 24" fill="none"><path d="M12 4 3 20h18L12 4Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 10v4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><circle cx="12" cy="17" r="1.1" fill="currentColor"/></svg> ${esc(d.issue.title)}</div><div class="ic-body">${esc(d.issue.detail)}</div><div class="ic-act">${d.issue.action==="retry"?`<button class="btn primary" onclick="retryCve('${cve}')"><svg viewBox="0 0 24 24" fill="none"><path d="M20 11a8 8 0 1 0-.9 4.5M20 11V5m0 6h-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> 재시도</button>`:`<button class="btn danger" onclick="purgeCve('${cve}')"><svg viewBox="0 0 24 24" fill="none"><path d="M5 7h14M10 11v6M14 11v6M6 7l1 13a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-13M9 7V4h6v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg> 제거</button>`}</div></div>`:"";
+  const svd=sev(d.cvss);
+  // '검증 과정'(단계 표시)은 '검증 진행 중'·'검증 완료' 메뉴에서 연 상세에서만 보여준다. CVE 목록에서는 숨김.
+  root.innerHTML=`<div class="view">${back}
+    <div class="d-top"><h2>${d.cve}</h2>
+      <span class="statusbadge ${statusClass(d.status)}"><span class="d"></span>${esc(STATUS_KO[d.status]||d.status)}</span></div>
+    <div class="d-sub">공개일 ${kst(d.published)} · <a class="ext-link" href="https://nvd.nist.gov/vuln/detail/${encodeURIComponent(d.cve)}" target="_blank" rel="noopener">NVD에서 보기${extLink}</a></div>
+    <div class="actions">
+      <button class="btn primary" ${d.can_validate&&!d.running?"":"disabled"} onclick="openPocModal('${cve}')">
+        ${d.running?'<span class="spinner" style="border-color:#fff;border-right-color:transparent"></span> 검증 중…':'<svg viewBox="0 0 24 24" fill="none"><path d="m7 5 12 7-12 7V5Z" fill="currentColor"/></svg> 검증 시작'}</button>
+      ${d.can_retry?`<button class="btn primary" ${d.running?"disabled":""} onclick="retryCve('${cve}')">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M20 11a8 8 0 1 0-.9 4.5M20 11V5m0 6h-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> 재시도</button>`:""}
+      ${d.running?`<button class="btn stop" onclick="stopJob('${cve}')">
+        <svg viewBox="0 0 24 24" fill="none"><rect x="7" y="7" width="10" height="10" rx="1.6" fill="currentColor"/></svg> 검증 중지</button>`:""}
+      ${(a.rules&&a.rules.length)?`<a class="btn" href="/api/cve/${cve}/bundle" download style="text-decoration:none">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 20h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg> 산출물 묶음 받기</a>`:""}
+      ${(d.status!=="poc_found"&&d.status!=="collected")?`<button class="btn danger" ${d.running?'disabled title="실행 중 — 먼저 검증 중지"':""} onclick="purgeCve('${cve}')">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M5 7h14M10 11v6M14 11v6M6 7l1 13a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-13M9 7V4h6v3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg> 제거</button>`:""}
+    </div>
+    ${issueHTML}
+    ${(view==="in_progress"||view==="done")?stepperHTML(d):""}
+    ${liveHTML}
+    <div class="tiles">
+      <div class="tile"><div class="k">CVSS</div><div class="v" style="color:${svd?svd.c:'inherit'}">${d.cvss??"-"} <small>${svd?svd.l:""}${d.cvss_version?(" · v"+d.cvss_version):""}</small></div></div>
+      <div class="tile"><div class="k">EPSS</div><div class="v">${d.epss!=null?epssPct(d.epss):"-"}</div></div>
+      <div class="tile"><div class="k">CISA KEV</div><div class="v" style="color:${d.kev?'var(--bad)':'inherit'}">${d.kev?"등재":"미등재"}</div></div>
+      <div class="tile"><div class="k">공개 PoC</div><div class="v">${(d.poc&&d.poc.total!=null)?d.poc.total:"-"}</div></div>
+    </div>
+    ${affectedSection(d.affected)}
+    <div class="section"><div class="sh"><h3>공격 벡터</h3></div><div class="panel mono">${esc(d.vector)||"<span class='none'>정보 없음</span>"}</div></div>
+    <div class="section"><div class="sh"><h3>취약점 개요</h3><span class="cnt">AI 요약</span></div><div class="panel">${sumHTML}</div></div>
+    <div class="section"><div class="sh"><h3>PoC 참조</h3><span class="cnt">${d.poc.total??0}건</span></div><div class="panel" style="padding:7px 8px"><div class="hits">${hits}</div></div></div>
+    <div class="section"><div class="sh"><h3>산출물</h3></div><div class="panel"><div class="files">
+      <div class="fl">랩</div><div class="fv">${(a.lab||[]).map(fileLink).join("")||'<span class="none">없음</span>'}</div>
+      <div class="fl">pcap</div><div class="fv">${(a.pcaps||[]).map(fileLink).join("")||'<span class="none">없음</span>'}</div>
+      <div class="fl">룰</div><div class="fv">${(a.rules||[]).map(fileLink).join("")||'<span class="none">없음</span>'}</div>
+      <div class="fl">보고서</div><div class="fv">${a.report?fileLink("REPORT.md"):'<span class="none">없음</span>'}</div>
+    </div></div></div>
+    ${rulesHTML}
+    ${rep}
+    <div class="section"><div class="sh"><h3>진행 이력</h3><span class="cnt">현재 시도</span></div><div class="panel"><div class="timeline">${evts}</div>${pastHTML}</div></div>
+  </div>`;
+  if(d.running){startStream(cve);const ll=document.getElementById("live-log");if(ll)ll.scrollTop=ll.scrollHeight;}
+  else closeStream();
+}
+function copyRule(btn){const t=decodeURIComponent(btn.dataset.rule||"");
+  if(!navigator.clipboard){toast("복사 미지원 브라우저","err");return;}
+  navigator.clipboard.writeText(t).then(()=>{const o=btn.textContent;btn.textContent="복사됨 ✓";setTimeout(()=>{btn.textContent=o;},1400);},()=>toast("복사 실패","err"));}
+async function act(cve,kind){const r=await jpost(`/api/cve/${cve}/${kind}`);if(r.error){alert(r.error);return;}
+  if(kind==="validate"){toast("검증을 시작했습니다 — 목록 카드에서 진행이 갱신됩니다.","ok");}
+  detailSig="";setTimeout(refresh,400);}
+/* 검증 시작 → PoC 선택 모달(다중 선택). 선택한 PoC들을 취약/패치에 각각 실행해 캡처, AI가 종합. */
+async function openPocModal(cve){
+  let d; try{d=await jget("/api/cve/"+cve);}catch(e){return act(cve,"validate");}
+  const hits=(d.poc&&d.poc.hits)||[];
+  if(!hits.length) return launchValidate(cve,[]);   // 참조 PoC 없음 → 랩이 rank0 자동 선택
+  const rows=hits.map((h,i)=>{const url=h.url||h.link||"";
+    return `<label class="poc-opt"><input type="checkbox" value="${esc(url)}" ${i===0?"checked":""}>
+      <span class="poc-src">${esc(h.source||"PoC")}${i===0?' <span class="poc-rank">1순위</span>':''}</span>
+      <span class="poc-url">${esc(url)}</span>${h.stars?`<span class="poc-stars">★${h.stars}</span>`:""}</label>`;}).join("");
+  const m=document.getElementById("modal");
+  m.innerHTML=`<div class="modal-box"><div class="modal-h"><h3>검증에 사용할 PoC 선택</h3>
+    <span class="modal-sub">${esc(cve)} · 선택한 PoC를 취약/패치 환경에 각각 실행해 패킷을 캡처하고, AI가 종합해 룰을 만듭니다</span></div>
+    <div class="poc-list">${rows}</div>
+    <div class="modal-actions"><button class="btn ghost" onclick="closeModal()">취소</button>
+      <button class="btn primary" onclick="submitPocModal('${cve}')"><svg viewBox="0 0 24 24" fill="none"><path d="m7 5 12 7-12 7V5Z" fill="currentColor"/></svg> 검증 시작</button></div></div>`;
+  m.onclick=(e)=>{if(e.target===m)closeModal();};
+  m.classList.remove("hidden");
+}
+function closeModal(){const m=document.getElementById("modal");if(m){m.classList.add("hidden");m.innerHTML="";}}
+function submitPocModal(cve){
+  const sel=[...document.querySelectorAll("#modal .poc-opt input:checked")].map(x=>x.value);
+  if(!sel.length){alert("PoC를 하나 이상 선택하세요.");return;}
+  closeModal(); launchValidate(cve,sel);
+}
+async function launchValidate(cve,pocs){
+  const r=await jpost(`/api/cve/${cve}/validate`,{pocs:pocs||[]});
+  if(r.error){alert(r.error);return;}
+  sel=null; detailSig="";
+  toast(`검증을 시작했습니다 — PoC ${(pocs&&pocs.length)?pocs.length+"개":"자동"} · 목록 카드에서 진행이 갱신됩니다.`,"ok");
+  setTimeout(refresh,400);
+}
+async function stopJob(cve){
+  if(!confirm(`${cve} 검증을 중지할까요?\n실행 중인 파이프라인을 종료합니다.\n(데몬에 넘어간 Docker 빌드/컨테이너는 남을 수 있어요 — 필요하면 ‘제거’)`))return;
+  toast(`${cve} 중지 중…`,"");
+  const r=await jpost(`/api/cve/${cve}/stop`);if(r.error){alert(r.error);return;}
+  toast(r.stopped?`${cve} 검증을 중지했습니다.`:"실행 중인 작업이 없습니다.","ok");
+  detailSig="";setTimeout(refresh,700);}
+async function delistCve(cve){
+  if(!confirm(`${cve}\n\n목록에서 삭제합니다. (수집 기록·진행 이력을 DB에서 제거)\n다시 수집하면 다시 나타납니다.\n\n계속할까요?`))return;
+  toast(`${cve} 삭제 중…`,"");
+  const r=await jpost(`/api/cve/${cve}/purge`);if(r.error){alert(r.error);return;}
+  toast(`${cve} 목록에서 삭제했습니다.`,"ok");
+  sel=null;detailSig="";showView(view);}
+async function purgeCve(cve){
+  if(!confirm(`${cve} 제거\n\n컨테이너·네트워크·이미지·pcap·work 폴더·DB 기록·진행 이력을 모두 삭제합니다.\n되돌릴 수 없습니다. (다시 수집하면 처음부터)\n\n계속할까요?`))return;
+  toast(`${cve} 제거 중…`,"");
+  const r=await jpost(`/api/cve/${cve}/purge`);if(r.error){alert(r.error);return;}
+  const rm=r.removed||{};
+  toast(`${cve} 제거됨 · 컨테이너 ${rm.containers||0} · 이미지 ${rm.images||0} · 네트워크 ${rm.networks||0}`,"ok");
+  sel=null;detailSig="";showView(view);}
+async function retryCve(cve){
+  if(!confirm(`${cve} 재시도\n\n막혔던 단계부터 파이프라인을 다시 실행합니다.\n(이전 산출물은 유지, 필요 시 재생성)\n\n계속할까요?`))return;
+  toast(`${cve} 재시도 중…`,"");
+  const r=await jpost(`/api/cve/${cve}/retry`);if(r.error){alert(r.error);return;}
+  sel=null; detailSig="";
+  toast(`${cve} 재시도를 시작했습니다 — 목록 카드에서 진행이 갱신됩니다.`,"ok");
+  setTimeout(refresh,500);
+}
+
+/* ---------- manual refresh (24h intake) ---------- */
+function toast(msg,kind){const box=document.getElementById("toasts");const t=document.createElement("div");
+  t.className="toast "+(kind||"");t.textContent=msg;box.appendChild(t);
+  setTimeout(()=>{t.style.opacity="0";t.style.transform="translateY(8px)";setTimeout(()=>t.remove(),260);},4600);}
+function setRefreshBusy(txt){refreshing=true;const b=document.getElementById("refresh");if(b)b.classList.add("busy");
+  const t=document.getElementById("refresh-t");if(t)t.textContent=txt;}
+function setRefreshIdle(){refreshing=false;const b=document.getElementById("refresh");if(b)b.classList.remove("busy");
+  const t=document.getElementById("refresh-t");if(t)t.textContent="최신화";}
+function stageKo(s){return s==="poc"?"PoC 확인 중…":"수집 중…";}
+let _poll=null;
+function pollRefresh(){clearTimeout(_poll);_poll=setTimeout(async()=>{
+  let s;try{s=await jget("/api/refresh");}catch(e){return pollRefresh();}
+  if(s.running){refreshStage=s.stage;setRefreshBusy(stageKo(s.stage));return pollRefresh();}
+  setRefreshIdle();
+  if(s.error){toast("최신화 실패: "+s.error,"err");}
+  else if(s.result){const R=s.result;const errs=Object.keys(R.errors||{}).length;
+    toast(`최신화 완료 (최근 ${R.hours}시간) · 신규 ${R.new??0}건 · 검토 대기 +${R.poc_found??0}건`+(errs?` · 출처 오류 ${errs}건`:""),errs?"":"ok");}
+  detailSig="";refresh();
+},1500);}
+async function doRefresh(){const b=document.getElementById("refresh");if(b&&b.classList.contains("busy"))return;
+  refreshStage="collect";setRefreshBusy("수집 중…");
+  try{await jpost("/api/refresh");}catch(e){setRefreshIdle();toast("조회 시작 실패 — 서버 연결을 확인하세요.","err");return;}
+  pollRefresh();}
+// 자동 수집이나 다른 탭에서 시작된 수집이 서버에서 돌고 있으면 '최신화' 버튼에 진행 표시를 붙인다.
+async function syncRefreshState(){if(refreshing)return;
+  try{const s=await jget("/api/refresh");if(s&&s.running){refreshStage=s.stage;setRefreshBusy(stageKo(s.stage));pollRefresh();}}catch(e){}}
+
+/* ---------- 자동 수집 (header toggle + popover) ---------- */
+let autoState={enabled:false,interval_hours:24,at_time:null,next_run:null};
+async function loadAuto(){try{autoState=await jget("/api/autocollect");}catch(e){}renderAutoBtn();}
+function renderAutoBtn(){const t=document.getElementById("autocol-toggle");if(!t)return;
+  t.classList.toggle("on",!!autoState.enabled);
+  const st=document.getElementById("ac-state");if(st)st.textContent=autoState.enabled?"ON":"OFF";}
+function closeAutoPop(){const p=document.getElementById("autocol-pop");const t=document.getElementById("autocol-toggle");
+  if(p)p.classList.add("hidden");if(t)t.classList.remove("open");}
+function renderAutoPop(){const p=document.getElementById("autocol-pop");if(!p)return;const on=!!autoState.enabled;
+  const cfg=on?`
+    <label class="acp-field">수집 간격 (시간)
+      <input id="ac-interval" type="number" min="1" max="8760" value="${autoState.interval_hours||24}"></label>
+    <label class="acp-field">기준 시각 (KST · 선택)
+      <input id="ac-at" type="time" value="${autoState.at_time||""}"></label>
+    <div class="acp-hint">기준 시각을 비우면 켠 시점부터 ${autoState.interval_hours||24}시간마다 수집합니다. 각 수집은 최근 24시간의 신규 CVE를 가져옵니다.</div>
+    <button class="acp-apply" id="ac-apply">적용</button>
+    ${autoState.next_run?`<div class="acp-next">다음 자동 수집: ${kst(autoState.next_run)}</div>`:""}`
+   :"";
+  p.innerHTML=`<div class="acp-row"><span class="acp-title">자동 수집</span>
+      <button class="sw ${on?'on':''}" id="ac-switch" role="switch" aria-checked="${on}"></button></div>${cfg}`;
+  document.getElementById("ac-switch").onclick=()=>saveAuto(!on);
+  const ap=document.getElementById("ac-apply");if(ap)ap.onclick=()=>saveAuto(true);}
+async function saveAuto(enabled){const body={enabled};
+  const iv=document.getElementById("ac-interval");if(iv)body.interval_hours=iv.value;
+  const at=document.getElementById("ac-at");if(at)body.at_time=at.value;
+  try{autoState=await jpost("/api/autocollect",body);}catch(e){toast("자동 수집 설정 실패 — 서버 연결을 확인하세요.","err");return;}
+  renderAutoBtn();renderAutoPop();
+  toast(autoState.enabled
+    ?`자동 수집 ON · ${autoState.at_time?autoState.at_time+" 기준 · ":""}${autoState.interval_hours}시간 간격`
+    :"자동 수집 OFF — 자동 수집을 해제했습니다.","ok");}
+function toggleAutoPop(){const p=document.getElementById("autocol-pop");const t=document.getElementById("autocol-toggle");
+  if(p.classList.contains("hidden")){renderAutoPop();p.classList.remove("hidden");t.classList.add("open");}else closeAutoPop();}
+
+/* ---------- 수동 수집 (CVE 번호로 바로 수집) ---------- */
+function openCollectModal(){const m=document.getElementById("modal");
+  m.innerHTML=`<div class="modal-box"><div class="modal-h"><h3>CVE 번호로 수집</h3></div>
+    <div style="padding:16px 18px"><input id="collect-cve" class="collect-input" placeholder="CVE-2026-12345" autocomplete="off" spellcheck="false"></div>
+    <div class="modal-actions"><button class="btn ghost" onclick="closeModal()">취소</button>
+      <button class="btn primary" id="collect-go"><svg viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg> 수집</button></div></div>`;
+  m.classList.remove("hidden");m.onclick=(e)=>{if(e.target===m)closeModal();};
+  const inp=document.getElementById("collect-cve");inp.focus();
+  inp.addEventListener("keydown",e=>{if(e.key==="Enter")doManualCollect();});
+  document.getElementById("collect-go").onclick=doManualCollect;}
+async function doManualCollect(){const inp=document.getElementById("collect-cve");const cve=(inp.value||"").trim().toUpperCase();
+  if(!/^CVE-\d{4}-\d{4,}$/.test(cve)){toast("CVE 번호 형식: CVE-2026-12345","err");inp.focus();return;}
+  const go=document.getElementById("collect-go");go.disabled=true;go.textContent="수집 중…";
+  let r;try{r=await jpost("/api/collect",{cve});}catch(e){toast("수집 실패 — 서버 연결을 확인하세요.","err");go.disabled=false;go.textContent="수집";return;}
+  if(r.error){toast(`${cve} 수집 실패: ${r.error}`,"err");go.disabled=false;go.textContent="수집";return;}
+  closeModal();
+  if(r.status==="poc_found")toast(`${cve} 수집 완료 · PoC ${r.hits}건 — 'CVE 목록'에 추가되었습니다.`,"ok");
+  else toast(`${cve} 수집 완료 · 공개 PoC 없음 — 모니터링만 하며 목록에는 표시되지 않습니다.`,"ok");
+  detailSig="";setTimeout(refresh,400);}
+
+/* ---------- refresh loop ---------- */
+async function refresh(){
+  try{board=await jget("/api/board");setConn(true);}catch(e){setConn(false);return;}
+  renderNav();
+  if(sel){const sig=sigFor(sel);if(sig!==detailSig){detailSig=sig;renderDetail(sel);}}
+  else if(view!=="settings") renderList();
+}
+
+/* ---------- boot ---------- */
+applyTheme(curTheme());
+document.getElementById("theme").onclick=toggleTheme;
+document.getElementById("autocol-toggle").onclick=(e)=>{e.stopPropagation();toggleAutoPop();};
+document.addEventListener("click",(e)=>{if(_menuCve)closeRowMenu();if(!e.target.closest("#autocol"))closeAutoPop();});
+window.addEventListener("scroll",()=>{if(_menuCve)closeRowMenu();closeAutoPop();},true);
+window.addEventListener("resize",()=>{if(_menuCve)closeRowMenu();closeAutoPop();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(_menuCve)closeRowMenu();closeModal();closeAutoPop();}});
+buildNav();
+const _deep=(location.hash.match(/^#(CVE-\d{4}-\d{4,})$/i)||[])[1];
+showView("all");                     // CVE 목록(수집된 전체) = Home
+// deep link opens under the CVE's own group (검증 완료 etc.) so the detail shows its pipeline stepper
+if(_deep)(async()=>{await refresh();const cve=_deep.toUpperCase();const f=boardFind(cve);
+  if(f&&f.stage!=="waiting")showView(f.stage);showDetail(cve);})();
+loadAuto();                           // 자동 수집 상태 로드 → 헤더 토글 반영
+(async()=>{try{const s=await jget("/api/refresh");if(s&&s.running){refreshStage=s.stage;setRefreshBusy(stageKo(s.stage));pollRefresh();}}catch(e){}})();
+function tickClock(){document.getElementById("clock").textContent=new Date().toLocaleTimeString("ko-KR",{timeZone:"Asia/Seoul",hour12:false})+" KST";}
+function tickElapsed(){document.querySelectorAll(".sp-el[data-start]").forEach(el=>{const v=elapsedStr(el.getAttribute("data-start"));if(v)el.textContent=v;});}
+tickClock();setInterval(tickClock,1000);setInterval(tickElapsed,1000);
+setInterval(refresh,4000);
+refresh();
+</script>
+</body>
+</html>

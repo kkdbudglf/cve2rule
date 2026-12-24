@@ -1,0 +1,26 @@
+{
+  "title": "<product> <version> <vulnerability>",
+  "run_name": "differential",
+  "containers": {
+    "vuln": "${CASE}-vuln",
+    "fixed": "${CASE}-fixed",
+    "attacker": "${CASE}-attacker"
+  },
+  "images": {
+    "vuln": "php:<last-affected>-apache@sha256:<digest>",
+    "fixed": "php:<first-fixed>-apache@sha256:<digest>"
+  },
+  "fix_fingerprint": {
+    "how": "grep -a <symbol-added-by-fix> /usr/lib/apache2/modules/libphp.so",
+    "vuln": "absent",
+    "fixed": "present"
+  },
+  "flows": {
+    "attack": ["python3", "/poc/poc.py", "--target", "{target}", "--mode", "attack"]
+  },
+  "indicators": {
+    "vuln_only": ["<string only the vulnerable build returns>"]
+  },
+  "impact": "reached_not_confirmed",
+  "incidentals": ["<boundary>", "<session id>", "<filler marker>"]
+}

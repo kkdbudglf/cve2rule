@@ -1,0 +1,19 @@
+# runtime: state DB, caches, lab working dirs, raw captures
+work/
+tmp-runner/
+*.pcap
+*.pcapng
+
+# secrets and machine-local config (private leak patterns, web settings)
+.env
+*.local.*
+
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+build/
+dist/
+
+# example labs ship their image-digest .env (no secrets)
+!examples/**/lab/.env
